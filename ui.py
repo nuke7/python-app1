@@ -177,12 +177,15 @@ def apply_theme(root: tk.Misc, style: ttk.Style, name: str, comboboxes=()) -> di
 
     # --- radio / check indicators
     # Tk 9's clam theme draws these with -indicatorbackground/-indicatorforeground
-    # plus a bevel; the Tk 8 option -indicatorcolor no longer exists.
+    # (the Tk 8.6 option -indicatorcolor no longer exists). Tk silently ignores
+    # options an element doesn't know, so both spellings are set: Tk 9 uses the
+    # first pair, Tk 8.6 (bundled with Python <= 3.13) falls back to the last one.
     for box_style in ('TRadiobutton', 'TCheckbutton'):
         style.configure(box_style,
                         background=p['bg'], foreground=p['fg'],
                         indicatorbackground=p['ind_bg'], indicatorforeground=p['accent'],
                         upperbordercolor=p['ind_border'], lowerbordercolor=p['ind_border'],
+                        indicatorcolor=p['ind_bg'],
                         bordercolor=p['border'], lightcolor=p['border'], darkcolor=p['border'],
                         focuscolor=p['bg'], padding=3)
         style.map(box_style,
@@ -191,7 +194,8 @@ def apply_theme(root: tk.Misc, style: ttk.Style, name: str, comboboxes=()) -> di
                   indicatorbackground=[('disabled', p['panel']), ('selected', p['accent'])],
                   indicatorforeground=[('disabled', p['muted']), ('selected', p['accent_fg'])],
                   upperbordercolor=[('disabled', p['panel']), ('selected', p['accent'])],
-                  lowerbordercolor=[('disabled', p['panel']), ('selected', p['accent'])])
+                  lowerbordercolor=[('disabled', p['panel']), ('selected', p['accent'])],
+                  indicatorcolor=[('disabled', p['panel']), ('selected', p['accent'])])
 
     # --- progress bar
     style.configure('TProgressbar',

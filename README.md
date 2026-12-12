@@ -9,7 +9,8 @@ Small Python wrapper around [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) with tw
 
 ## Requirements
 
-- Python 3.8+
+- Python 3.11+ (limited by `yt-dlp`; 3.14+ recommended — its bundled Tk 9 is what the
+  dark theme was styled against)
 - Python packages:
 
 ```bash
@@ -24,6 +25,20 @@ On Debian/Ubuntu:
 ```bash
 sudo apt update && sudo apt install ffmpeg python3-tk -y
 ```
+
+On Windows (PowerShell):
+
+```powershell
+winget install Python.Python.3.14
+winget install Gyan.FFmpeg
+py -3 -m pip install -r requirements.txt
+py ui.py
+```
+
+Tkinter ships with the python.org installer, so there is nothing extra to install for
+the GUI. `ffmpeg` must be **on your `PATH`** (`where ffmpeg` should print a path) —
+audio conversion and video merging both go through it. Run the GUI with `pythonw.exe`
+(or rename it to `ui.pyw`) to avoid a console window.
 
 ## GUI usage
 
@@ -68,6 +83,9 @@ python downloader.py -a -f m4a -o ~/Downloads "https://www.youtube.com/watch?v=V
 
 - `yt-dlp` supports many options; this script implements a small, convenient wrapper. For advanced usage, consult `yt-dlp --help` or https://github.com/yt-dlp/yt-dlp
 - Ensure `ffmpeg` is installed for audio conversion.
+- On Python 3.13 and older the bundled Tk is 8.6: the dark palette still applies, but
+  the radio/checkbox indicators are drawn with Tk 8.6's older option and look slightly
+  different from the Tk 9 screenshots above.
 - The GUI is intentionally single-shot: one URL at a time, no download queue.
 - Cancelling happens through yt-dlp's progress hooks, so it takes effect within a
   fraction of a second while bytes are flowing. During the initial metadata lookup or
