@@ -8,6 +8,21 @@ Small Python wrapper around [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) with tw
 <img width="641" height="337" alt="image" src="https://github.com/user-attachments/assets/5c6eaace-6128-4d94-8941-60d1f96b6352" />
 
 
+## Windows: ready-to-run build
+
+No Python installation needed — every release ships a self-contained Windows bundle:
+
+**[⬇ Download ytdlp-downloader-windows-x64.zip](https://github.com/nuke7/python-app1/releases/latest)**
+
+Unzip it anywhere and run `ytdlp-downloader.exe`. `ffmpeg.exe` sits next to the
+executable, so audio conversion and MP4 merging work out of the box.
+
+The bundle is built by GitHub Actions on a real Windows runner
+([`.github/workflows/windows-build.yml`](.github/workflows/windows-build.yml)) and the
+build fails if the produced executable does not pass `ytdlp-downloader.exe --self-test`.
+Binaries are published as release assets rather than committed to git, so the repository
+history stays small (and GitHub rejects files over 100 MB anyway).
+
 ## Requirements
 
 - Python 3.11+ (limited by `yt-dlp`; 3.14+ recommended — its bundled Tk 9 is what the
@@ -57,14 +72,19 @@ be shipped alongside the script or a packaged executable. Any of these work:
 precedence over the bundled locations. If no ffmpeg is found at all, the GUI says so in
 the status line instead of failing silently.
 
-### Packaging into a single .exe
+### Building the executable yourself
+
+The same layout the release uses, buildable on Windows:
 
 ```powershell
-pyinstaller --onefile --windowed --add-binary "C:\tools\ffmpeg\bin\ffmpeg.exe;." ui.py
+pip install -r requirements.txt pyinstaller
+pyinstaller --noconfirm --windowed --onedir --name ytdlp-downloader `
+  --add-binary "C:\tools\ffmpeg\bin\ffmpeg.exe;." ui.py
 ```
 
-The bundled binary is extracted next to the app at runtime, where the app finds it
-automatically. The CLI can use the same arrangement.
+`dist\ytdlp-downloader\` then contains `ytdlp-downloader.exe` and `ffmpeg.exe` side by
+side. A `--onefile` build also works, but the bundled ffmpeg is unpacked to a temp
+directory on every launch, which makes startup noticeably slower.
 
 ## GUI usage
 

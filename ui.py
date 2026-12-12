@@ -3,17 +3,21 @@
 
 Run with:  python3 ui.py
 Paste a URL, choose video or audio-only, press Download. A running download can
-be cancelled, and the colour scheme (dark by default) is toggled in the
-bottom-right corner.
+be cancelled, and the colour scheme (dark by default) is toggled in the top-right
+corner.
+
+`python3 ui.py --self-test` runs a headless check of the environment (used by the
+Windows build in CI to verify the frozen executable).
 """
 
 import queue
+import sys
 import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from downloader import DownloadCancelled, download, ffmpeg_available
+from downloader import DownloadCancelled, download, ffmpeg_available, find_ffmpeg
 
 AUDIO_FORMATS = ['mp3', 'm4a', 'opus', 'wav', 'flac']
 
@@ -488,7 +492,52 @@ class App(tk.Tk):
         self.destroy()
 
 
+def _say(message: str) -> None:
+    """Print when a console exists; a --windowed build has sys.stdout = None."""
+    if sys.stdout is not None:
+        print(message, flush=True)
+
+
+def self_test() -> int:
+    """Headless sanity check of the runtime, used by the CI build of the .exe."""
+    problems = []
+
+    try:
+        import yt_dlp
+        # Importing the extractor package pulls in every site extractor, which is
+        # the part a frozen build most easily loses.
+        from yt_dlp.extractor import gen_extractor_classes
+        _say(f'yt-dlp {yt_dlp.version.__version__}, {len(list(gen_extractor_classes()))} extractors')
+    except Exception as exc:  # noqa: BLE001 - report anything as a failure
+        problems.append(f'yt_dlp import failed: {exc}')
+
+    try:
+        _say(f'Tk {tk.TkVersion}')
+        root = tk.Tk()
+        root.withdraw()
+        root.update_idletasks()
+        root.destroy()
+        _say('Tk window created and destroyed')
+    except Exception as exc:  # noqa: BLE001
+        problems.append(f'tkinter/Tk failed: {exc}')
+
+    try:
+        if ffmpeg_available():
+            _say(f'ffmpeg: {find_ffmpeg() or "found on PATH"}')
+        else:
+            problems.append('ffmpeg not found')
+    except Exception as exc:  # noqa: BLE001
+        problems.append(f'ffmpeg check failed: {exc}')
+
+    for problem in problems:
+        _say(f'FAIL: {problem}')
+    _say('self-test: ' + ('FAILED' if problems else 'ok'))
+    return 1 if problems else 0
+
+
 def main() -> None:
+    if '--self-test' in sys.argv[1:]:
+        raise SystemExit(self_test())
     App().mainloop()
 
 
