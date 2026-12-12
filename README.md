@@ -36,9 +36,34 @@ py ui.py
 ```
 
 Tkinter ships with the python.org installer, so there is nothing extra to install for
-the GUI. `ffmpeg` must be **on your `PATH`** (`where ffmpeg` should print a path) —
-audio conversion and video merging both go through it. Run the GUI with `pythonw.exe`
-(or rename it to `ui.pyw`) to avoid a console window.
+the GUI. `ffmpeg` is needed for audio conversion and for merging video + audio; run
+`where ffmpeg` to check it is on your `PATH`. Run the GUI with `pythonw.exe` (or rename
+it to `ui.pyw`) to avoid a console window.
+
+### ffmpeg without touching PATH
+
+The app also looks for ffmpeg next to itself before falling back to `PATH`, so it can
+be shipped alongside the script or a packaged executable. Any of these work:
+
+| Where | Example |
+|---|---|
+| Next to `ui.py` / the `.exe` | `ui.py` + `ffmpeg.exe` |
+| In a `bin/` subfolder | `bin\ffmpeg.exe` |
+| In the unpacked release layout | `ffmpeg\bin\ffmpeg.exe` |
+| Anywhere, via environment variable | `set FFMPEG_LOCATION=C:\tools\ffmpeg\bin` |
+
+`FFMPEG_LOCATION` accepts either the binary or the directory containing it, and takes
+precedence over the bundled locations. If no ffmpeg is found at all, the GUI says so in
+the status line instead of failing silently.
+
+### Packaging into a single .exe
+
+```powershell
+pyinstaller --onefile --windowed --add-binary "C:\tools\ffmpeg\bin\ffmpeg.exe;." ui.py
+```
+
+The bundled binary is extracted next to the app at runtime, where the app finds it
+automatically. The CLI can use the same arrangement.
 
 ## GUI usage
 

@@ -13,7 +13,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from downloader import DownloadCancelled, download
+from downloader import DownloadCancelled, download, ffmpeg_available
 
 AUDIO_FORMATS = ['mp3', 'm4a', 'opus', 'wav', 'flac']
 
@@ -35,6 +35,7 @@ PALETTES = {
         'selection': '#2f5cab',
         'success_fg': '#7ee787',
         'error_fg': '#ff7b72',
+        'warn_fg': '#e3b341',
         'ind_bg': '#2b2d31',
         'ind_border': '#5a5f68',
     },
@@ -55,6 +56,7 @@ PALETTES = {
         'selection': '#3b6ea5',
         'success_fg': '#1a7f37',
         'error_fg': '#b3261e',
+        'warn_fg': '#9a6700',
         'ind_bg': '#ffffff',
         'ind_border': '#8f8f8f',
     },
@@ -76,6 +78,11 @@ def human_bytes(n) -> str:
             return f'{size:.1f} {unit}'
         size /= 1024
     return f'{size:.1f} TB'
+
+
+def _shorten(text: str, limit: int) -> str:
+    """Trim a title/message so it cannot stretch the status line."""
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + '…'
 
 
 def human_eta(seconds) -> str:
@@ -119,6 +126,7 @@ def apply_theme(root: tk.Misc, style: ttk.Style, name: str, comboboxes=()) -> di
     style.configure('Muted.TLabel', background=p['bg'], foreground=p['muted'])
     style.configure('Success.TLabel', background=p['bg'], foreground=p['success_fg'])
     style.configure('Error.TLabel', background=p['bg'], foreground=p['error_fg'])
+    style.configure('Warn.TLabel', background=p['bg'], foreground=p['warn_fg'])
 
     # --- buttons
     style.configure('TButton',
@@ -226,6 +234,8 @@ class App(tk.Tk):
 
         self._build_widgets()
         self._apply_theme()
+        if not ffmpeg_available():
+            self._set_status('Ready — ffmpeg not found: audio/merge will fail.', 'Warn.TLabel')
         self.after(100, self._poll_events)
         self.protocol('WM_DELETE_WINDOW', self._on_close)
 
@@ -236,7 +246,14 @@ class App(tk.Tk):
         outer.columnconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
 
-        ttk.Label(outer, text='Video URL').grid(row=0, column=0, sticky='w')
+        header = ttk.Frame(outer)
+        header.grid(row=0, column=0, sticky='we')
+        header.columnconfigure(0, weight=1)
+        ttk.Label(header, text='Video URL').grid(row=0, column=0, sticky='w')
+        self.dark_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(header, text='Dark mode', variable=self.dark_var,
+                        command=self._apply_theme).grid(row=0, column=1, sticky='e')
+
         self.url_var = tk.StringVar()
         self.url_entry = ttk.Entry(outer, textvariable=self.url_var, width=60)
         self.url_entry.grid(row=1, column=0, sticky='we', pady=(2, 12))
@@ -275,15 +292,12 @@ class App(tk.Tk):
         self.progress = ttk.Progressbar(action, mode='determinate', maximum=100)
         self.progress.grid(row=0, column=2, sticky='we')
 
-        bottom = ttk.Frame(outer)
-        bottom.grid(row=6, column=0, sticky='we', pady=(12, 0))
-        bottom.columnconfigure(0, weight=1)
         self.status = tk.StringVar(value='Ready.')
-        self.status_label = ttk.Label(bottom, textvariable=self.status, style='Muted.TLabel', anchor='w')
-        self.status_label.grid(row=0, column=0, sticky='we')
-        self.dark_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(bottom, text='Dark mode', variable=self.dark_var,
-                        command=self._apply_theme).grid(row=0, column=1, sticky='e', padx=(16, 0))
+        # width=1 keeps the status text from ever resizing the window: the label is
+        # stretched by the grid and clips long text instead.
+        self.status_label = ttk.Label(outer, textvariable=self.status, style='Muted.TLabel',
+                                      anchor='w', width=1)
+        self.status_label.grid(row=6, column=0, sticky='we', pady=(12, 0))
 
         self.url_entry.focus_set()
         self.bind('<Return>', lambda _event: self._start())
@@ -416,13 +430,14 @@ class App(tk.Tk):
 
         if status == 'error':
             self.progress.configure(value=0)
-            self._set_status(f'Failed: {event.get("message", "unknown error")}', 'Error.TLabel')
-            messagebox.showerror('Download failed', event.get('message') or 'Unknown error')
+            message = event.get('message') or 'unknown error'
+            self._set_status(f'Failed: {_shorten(message, 46)}', 'Error.TLabel')
+            messagebox.showerror('Download failed', message)
             return
 
         self.progress.configure(value=100)
         title = event.get('title') or 'unknown title'
-        self._set_status(f'Saved: {title}', 'Success.TLabel')
+        self._set_status(f'Saved: {_shorten(title, 46)}', 'Success.TLabel')
         messagebox.showinfo('Download finished', f'{title}\n\nSaved to {event.get("output_dir")}')
         self.url_var.set('')
         self.url_entry.focus_set()
