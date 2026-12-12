@@ -5,7 +5,9 @@ Small Python wrapper around [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) with tw
 - **`ui.py`** — a minimal desktop GUI (Tkinter, no extra dependencies)
 - **`downloader.py`** — the command-line interface
 
-![Screenshot of the GUI](screenshot.png)
+![Screenshot of the GUI]
+<img width="641" height="337" alt="image" src="https://github.com/user-attachments/assets/5c6eaace-6128-4d94-8941-60d1f96b6352" />
+
 
 ## Requirements
 
