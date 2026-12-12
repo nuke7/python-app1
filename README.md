@@ -12,7 +12,7 @@ Small Python wrapper around [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) with tw
 
 No Python installation needed — every release ships a self-contained Windows bundle:
 
-**[⬇ Download ytdlp-downloader-windows-x64.zip](https://github.com/nuke7/python-app1/releases/latest)**
+**[⬇ Download ytdlp-downloader-windows-x64.zip](https://github.com/nuke7/python-app1/releases/latest)** (~90 MB, no installer)
 
 Unzip it anywhere and run `ytdlp-downloader.exe`. ffmpeg is bundled inside the folder,
 so audio conversion and MP4 merging work out of the box.
