@@ -1,0 +1,2 @@
+yt-dlp>=2023.12.31
+# ffmpeg is required on the system for audio conversion (not a Python package).

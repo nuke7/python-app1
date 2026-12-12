@@ -1,0 +1,17 @@
+# Downloaded media files
+*.mp3
+*.m4a
+*.mp4
+*.webm
+*.opus
+*.flac
+*.wav
+*.part
+*.ytdl
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Local scratch (old pre-repo .git, editor state)
+.git.bak-sha1/
