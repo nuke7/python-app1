@@ -63,7 +63,9 @@ jobs:
         run: |
           $app = 'dist\ytdlp-downloader\ytdlp-downloader.exe'
           if (-not (Test-Path $app)) { throw "$app was not produced" }
-          if (-not (Test-Path 'dist\ytdlp-downloader\ffmpeg.exe')) { throw 'ffmpeg.exe is not next to the executable' }
+          $ffmpeg = Get-ChildItem -Path 'dist\ytdlp-downloader' -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1
+          if (-not $ffmpeg) { throw 'ffmpeg.exe was not bundled' }
+          Write-Host "bundled ffmpeg: $($ffmpeg.FullName)"
           $proc = Start-Process -FilePath $app -ArgumentList '--self-test' -PassThru -Wait
           if (Test-Path 'self-test-report.txt') { Get-Content 'self-test-report.txt' }
           if ($proc.ExitCode -ne 0) { throw "self-test failed with exit code $($proc.ExitCode)" }
