@@ -14,8 +14,8 @@ No Python installation needed — every release ships a self-contained Windows b
 
 **[⬇ Download ytdlp-downloader-windows-x64.zip](https://github.com/nuke7/python-app1/releases/latest)**
 
-Unzip it anywhere and run `ytdlp-downloader.exe`. `ffmpeg.exe` sits next to the
-executable, so audio conversion and MP4 merging work out of the box.
+Unzip it anywhere and run `ytdlp-downloader.exe`. ffmpeg is bundled inside the folder,
+so audio conversion and MP4 merging work out of the box.
 
 The bundle is built by GitHub Actions on a real Windows runner
 ([`.github/workflows/windows-build.yml`](.github/workflows/windows-build.yml)) and the
@@ -82,9 +82,9 @@ pyinstaller --noconfirm --windowed --onedir --name ytdlp-downloader `
   --add-binary "C:\tools\ffmpeg\bin\ffmpeg.exe;." ui.py
 ```
 
-`dist\ytdlp-downloader\` then contains `ytdlp-downloader.exe` and `ffmpeg.exe` side by
-side. A `--onefile` build also works, but the bundled ffmpeg is unpacked to a temp
-directory on every launch, which makes startup noticeably slower.
+`dist\ytdlp-downloader\` then holds `ytdlp-downloader.exe` plus an `_internal\` folder
+containing Python, Tk and `ffmpeg.exe`. A `--onefile` build also works, but everything is
+unpacked to a temp directory on every launch, which makes startup noticeably slower.
 
 ## GUI usage
 
