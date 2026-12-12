@@ -18,7 +18,17 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout fetches the commit by its raw SHA, which GitHub cannot
+      # serve for this repository (it uses the SHA-256 object format: the fetch
+      # fails with "couldn't find remote ref <sha>"). Fetch the triggering ref
+      # instead, which is an ordinary ref advertisement.
+      - name: Check out the repository
+        run: |
+          git init --quiet .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch --quiet --depth 1 origin "+${{ github.ref }}:refs/remotes/origin/build"
+          git checkout --quiet --force refs/remotes/origin/build
+          git log --oneline -1
 
       - uses: actions/setup-python@v5
         with:
