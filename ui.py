@@ -13,6 +13,7 @@ Windows build in CI to verify the frozen executable).
 import queue
 import sys
 import threading
+import traceback
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -499,39 +500,56 @@ def _say(message: str) -> None:
 
 
 def self_test() -> int:
-    """Headless sanity check of the runtime, used by the CI build of the .exe."""
-    problems = []
+    """Headless sanity check of the runtime, used by the CI build of the .exe.
+
+    Writes a report to self-test-report.txt: a --windowed build has no console,
+    so the exit code alone would not say what failed.
+    """
+    lines: list[str] = []
+    problems: list[str] = []
+
+    def note(message: str) -> None:
+        lines.append(message)
+
+    note(f'frozen: {getattr(sys, "frozen", False)} | executable: {sys.executable}')
 
     try:
         import yt_dlp
         # Importing the extractor package pulls in every site extractor, which is
         # the part a frozen build most easily loses.
         from yt_dlp.extractor import gen_extractor_classes
-        _say(f'yt-dlp {yt_dlp.version.__version__}, {len(list(gen_extractor_classes()))} extractors')
-    except Exception as exc:  # noqa: BLE001 - report anything as a failure
-        problems.append(f'yt_dlp import failed: {exc}')
+        note(f'yt-dlp {yt_dlp.version.__version__}, {len(list(gen_extractor_classes()))} extractors')
+    except Exception:
+        problems.append(f'yt_dlp import failed:\n{traceback.format_exc()}')
 
     try:
-        _say(f'Tk {tk.TkVersion}')
+        note(f'Tk {tk.TkVersion}')
         root = tk.Tk()
         root.withdraw()
         root.update_idletasks()
         root.destroy()
-        _say('Tk window created and destroyed')
-    except Exception as exc:  # noqa: BLE001
-        problems.append(f'tkinter/Tk failed: {exc}')
+        note('Tk window created and destroyed')
+    except Exception:
+        problems.append(f'tkinter/Tk failed:\n{traceback.format_exc()}')
 
     try:
         if ffmpeg_available():
-            _say(f'ffmpeg: {find_ffmpeg() or "found on PATH"}')
+            note(f'ffmpeg: {find_ffmpeg() or "found on PATH"}')
         else:
             problems.append('ffmpeg not found')
-    except Exception as exc:  # noqa: BLE001
-        problems.append(f'ffmpeg check failed: {exc}')
+    except Exception:
+        problems.append(f'ffmpeg check failed:\n{traceback.format_exc()}')
 
     for problem in problems:
-        _say(f'FAIL: {problem}')
-    _say('self-test: ' + ('FAILED' if problems else 'ok'))
+        note(f'FAIL: {problem}')
+    note('self-test: ' + ('FAILED' if problems else 'ok'))
+
+    report = '\n'.join(lines) + '\n'
+    _say(report)
+    try:
+        Path('self-test-report.txt').write_text(report, encoding='utf-8')
+    except OSError:
+        pass
     return 1 if problems else 0
 
 

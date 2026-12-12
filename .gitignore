@@ -15,3 +15,6 @@ __pycache__/
 
 # Local scratch (old pre-repo .git, editor state)
 .git.bak-sha1/
+
+# Written by ui.py --self-test
+self-test-report.txt
