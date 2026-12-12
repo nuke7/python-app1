@@ -2,7 +2,9 @@
 """Minimal single-shot desktop GUI for downloader.py (Tkinter, stdlib only).
 
 Run with:  python3 ui.py
-Paste a URL, pick video or audio-only, press Download.
+Paste a URL, choose video or audio-only, press Download. A running download can
+be cancelled, and the colour scheme (dark by default) is toggled in the
+bottom-right corner.
 """
 
 import queue
@@ -11,9 +13,52 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from downloader import download
+from downloader import DownloadCancelled, download
 
 AUDIO_FORMATS = ['mp3', 'm4a', 'opus', 'wav', 'flac']
+
+PALETTES = {
+    'dark': {
+        'bg': '#1e1f22',
+        'panel': '#24262a',
+        'fg': '#e6e6e8',
+        'muted': '#9a9da5',
+        'field': '#2b2d31',
+        'field_active': '#35383d',
+        'field_fg': '#eceef1',
+        'border': '#3f434a',
+        'accent': '#3d7bff',
+        'accent_active': '#5a8fff',
+        'accent_fg': '#ffffff',
+        'trough': '#2b2d31',
+        'bar': '#3d7bff',
+        'selection': '#2f5cab',
+        'success_fg': '#7ee787',
+        'error_fg': '#ff7b72',
+        'ind_bg': '#2b2d31',
+        'ind_border': '#5a5f68',
+    },
+    'light': {
+        'bg': '#f0f0f0',
+        'panel': '#e4e4e4',
+        'fg': '#1b1b1b',
+        'muted': '#5c5c5c',
+        'field': '#ffffff',
+        'field_active': '#f6f6f6',
+        'field_fg': '#1b1b1b',
+        'border': '#b9b9b9',
+        'accent': '#3b6ea5',
+        'accent_active': '#4a81bd',
+        'accent_fg': '#ffffff',
+        'trough': '#d8d8d8',
+        'bar': '#3b6ea5',
+        'selection': '#3b6ea5',
+        'success_fg': '#1a7f37',
+        'error_fg': '#b3261e',
+        'ind_bg': '#ffffff',
+        'ind_border': '#8f8f8f',
+    },
+}
 
 
 def default_output_dir() -> str:
@@ -40,33 +85,160 @@ def human_eta(seconds) -> str:
     hours, minutes = divmod(minutes, 60)
     if hours:
         return f'{hours}:{minutes:02d}:{secs:02d}'
-    return f'{minutes}:{secs:02d}'
+    return f'{minutes:02d}:{secs:02d}'
+
+
+def _style_combobox_popdown(root: tk.Misc, combobox: ttk.Combobox, palette: dict) -> None:
+    """The dropdown list is a plain Tk listbox that ttk never styles for us."""
+    try:
+        popdown = root.tk.call('ttk::combobox::PopdownWindow', str(combobox))
+        root.tk.call(f'{popdown}.f.l', 'configure',
+                     '-background', palette['field'],
+                     '-foreground', palette['field_fg'],
+                     '-selectbackground', palette['selection'],
+                     '-selectforeground', '#ffffff',
+                     '-borderwidth', '0')
+    except tk.TclError:
+        pass
+
+
+def apply_theme(root: tk.Misc, style: ttk.Style, name: str, comboboxes=()) -> dict:
+    """Recolour every ttk widget class for the given palette."""
+    p = PALETTES[name]
+
+    root.configure(bg=p['bg'])
+
+    style.configure('.',
+                    background=p['bg'], foreground=p['fg'],
+                    fieldbackground=p['field'], bordercolor=p['border'],
+                    troughcolor=p['trough'], focuscolor=p['bg'],
+                    selectbackground=p['selection'], selectforeground='#ffffff')
+
+    style.configure('TFrame', background=p['bg'])
+    style.configure('TLabel', background=p['bg'], foreground=p['fg'])
+    style.configure('Muted.TLabel', background=p['bg'], foreground=p['muted'])
+    style.configure('Success.TLabel', background=p['bg'], foreground=p['success_fg'])
+    style.configure('Error.TLabel', background=p['bg'], foreground=p['error_fg'])
+
+    # --- buttons
+    style.configure('TButton',
+                    background=p['field'], foreground=p['field_fg'],
+                    bordercolor=p['border'], lightcolor=p['field'], darkcolor=p['field'],
+                    relief='flat', padding=(12, 5))
+    style.map('TButton',
+              background=[('disabled', p['panel']), ('pressed', p['border']), ('active', p['field_active'])],
+              foreground=[('disabled', p['muted'])],
+              bordercolor=[('disabled', p['panel'])],
+              lightcolor=[('pressed', p['border']), ('active', p['field_active'])],
+              darkcolor=[('pressed', p['border']), ('active', p['field_active'])])
+
+    style.configure('Accent.TButton',
+                    background=p['accent'], foreground=p['accent_fg'],
+                    bordercolor=p['accent'], lightcolor=p['accent'], darkcolor=p['accent'],
+                    relief='flat', padding=(14, 5))
+    style.map('Accent.TButton',
+              background=[('disabled', p['field']), ('pressed', p['accent']), ('active', p['accent_active'])],
+              foreground=[('disabled', p['muted'])],
+              bordercolor=[('disabled', p['panel'])],
+              lightcolor=[('disabled', p['panel']), ('active', p['accent_active'])],
+              darkcolor=[('disabled', p['panel']), ('active', p['accent_active'])])
+
+    # --- text fields
+    style.configure('TEntry',
+                    fieldbackground=p['field'], foreground=p['field_fg'],
+                    insertcolor=p['field_fg'], bordercolor=p['border'],
+                    lightcolor=p['border'], darkcolor=p['border'],
+                    selectbackground=p['selection'], selectforeground='#ffffff',
+                    padding=5)
+    style.map('TEntry',
+              fieldbackground=[('disabled', p['panel'])],
+              foreground=[('disabled', p['muted'])],
+              selectbackground=[('!disabled', p['selection'])],
+              bordercolor=[('focus', p['accent'])],
+              lightcolor=[('focus', p['accent'])],
+              darkcolor=[('focus', p['accent'])])
+
+    style.configure('TCombobox',
+                    fieldbackground=p['field'], background=p['field'],
+                    foreground=p['field_fg'], arrowcolor=p['fg'],
+                    bordercolor=p['border'], lightcolor=p['border'], darkcolor=p['border'],
+                    selectbackground=p['field'], selectforeground=p['field_fg'],
+                    padding=5)
+    style.map('TCombobox',
+              fieldbackground=[('disabled', p['panel']), ('readonly', p['field'])],
+              background=[('disabled', p['panel']), ('readonly', p['field']), ('active', p['field_active'])],
+              foreground=[('disabled', p['muted']), ('readonly', p['field_fg'])],
+              arrowcolor=[('disabled', p['muted'])],
+              selectbackground=[('readonly', p['field'])],
+              selectforeground=[('readonly', p['field_fg'])],
+              bordercolor=[('focus', p['accent'])],
+              lightcolor=[('focus', p['accent'])],
+              darkcolor=[('focus', p['accent'])])
+
+    # --- radio / check indicators
+    # Tk 9's clam theme draws these with -indicatorbackground/-indicatorforeground
+    # plus a bevel; the Tk 8 option -indicatorcolor no longer exists.
+    for box_style in ('TRadiobutton', 'TCheckbutton'):
+        style.configure(box_style,
+                        background=p['bg'], foreground=p['fg'],
+                        indicatorbackground=p['ind_bg'], indicatorforeground=p['accent'],
+                        upperbordercolor=p['ind_border'], lowerbordercolor=p['ind_border'],
+                        bordercolor=p['border'], lightcolor=p['border'], darkcolor=p['border'],
+                        focuscolor=p['bg'], padding=3)
+        style.map(box_style,
+                  background=[('active', p['bg'])],
+                  foreground=[('disabled', p['muted'])],
+                  indicatorbackground=[('disabled', p['panel']), ('selected', p['accent'])],
+                  indicatorforeground=[('disabled', p['muted']), ('selected', p['accent_fg'])],
+                  upperbordercolor=[('disabled', p['panel']), ('selected', p['accent'])],
+                  lowerbordercolor=[('disabled', p['panel']), ('selected', p['accent'])])
+
+    # --- progress bar
+    style.configure('TProgressbar',
+                    background=p['bar'], troughcolor=p['trough'], bordercolor=p['border'],
+                    lightcolor=p['bar'], darkcolor=p['bar'],
+                    thickness=14, troughrelief='flat', pbarrelief='flat')
+
+    for combo in comboboxes:
+        _style_combobox_popdown(root, combo, p)
+
+    return p
 
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title('yt-dlp downloader')
-        self.minsize(580, 0)
+        self.minsize(620, 0)
+
+        self._style = ttk.Style(self)
+        self._style.theme_use('clam')
+
         self.events: queue.Queue = queue.Queue()
         self._worker: threading.Thread | None = None
+        self._cancel_event = threading.Event()
+        self._running = False
+        self._status_style = 'Muted.TLabel'
+
         self._build_widgets()
+        self._apply_theme()
         self.after(100, self._poll_events)
+        self.protocol('WM_DELETE_WINDOW', self._on_close)
 
     # ---------------------------------------------------------------- layout
     def _build_widgets(self) -> None:
-        outer = ttk.Frame(self, padding=12)
+        outer = ttk.Frame(self, padding=14)
         outer.grid(row=0, column=0, sticky='nsew')
         outer.columnconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
 
         ttk.Label(outer, text='Video URL').grid(row=0, column=0, sticky='w')
         self.url_var = tk.StringVar()
-        self.url_entry = ttk.Entry(outer, textvariable=self.url_var, width=58)
-        self.url_entry.grid(row=1, column=0, sticky='we', pady=(2, 10))
+        self.url_entry = ttk.Entry(outer, textvariable=self.url_var, width=60)
+        self.url_entry.grid(row=1, column=0, sticky='we', pady=(2, 12))
 
         mode_frame = ttk.Frame(outer)
-        mode_frame.grid(row=2, column=0, sticky='we', pady=(0, 10))
+        mode_frame.grid(row=2, column=0, sticky='we', pady=(0, 12))
         mode_frame.columnconfigure(2, weight=1)
         self.mode = tk.StringVar(value='video')
         ttk.Radiobutton(mode_frame, text='Video (MP4)', value='video',
@@ -81,7 +253,7 @@ class App(tk.Tk):
 
         ttk.Label(outer, text='Save to').grid(row=3, column=0, sticky='w')
         out_frame = ttk.Frame(outer)
-        out_frame.grid(row=4, column=0, sticky='we', pady=(2, 12))
+        out_frame.grid(row=4, column=0, sticky='we', pady=(2, 14))
         out_frame.columnconfigure(0, weight=1)
         self.out_var = tk.StringVar(value=default_output_dir())
         ttk.Entry(out_frame, textvariable=self.out_var).grid(row=0, column=0, sticky='we')
@@ -89,17 +261,44 @@ class App(tk.Tk):
 
         action = ttk.Frame(outer)
         action.grid(row=5, column=0, sticky='we')
-        action.columnconfigure(1, weight=1)
-        self.download_btn = ttk.Button(action, text='Download', command=self._start)
-        self.download_btn.grid(row=0, column=0, padx=(0, 10))
+        action.columnconfigure(2, weight=1)
+        self.download_btn = ttk.Button(action, text='Download', style='Accent.TButton',
+                                       command=self._start)
+        self.download_btn.grid(row=0, column=0, padx=(0, 8))
+        self.cancel_btn = ttk.Button(action, text='Cancel', command=self._cancel,
+                                     state='disabled')
+        self.cancel_btn.grid(row=0, column=1, padx=(0, 12))
         self.progress = ttk.Progressbar(action, mode='determinate', maximum=100)
-        self.progress.grid(row=0, column=1, sticky='we')
+        self.progress.grid(row=0, column=2, sticky='we')
 
+        bottom = ttk.Frame(outer)
+        bottom.grid(row=6, column=0, sticky='we', pady=(12, 0))
+        bottom.columnconfigure(0, weight=1)
         self.status = tk.StringVar(value='Ready.')
-        ttk.Label(outer, textvariable=self.status).grid(row=6, column=0, sticky='we', pady=(10, 0))
+        self.status_label = ttk.Label(bottom, textvariable=self.status, style='Muted.TLabel', anchor='w')
+        self.status_label.grid(row=0, column=0, sticky='we')
+        self.dark_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(bottom, text='Dark mode', variable=self.dark_var,
+                        command=self._apply_theme).grid(row=0, column=1, sticky='e', padx=(16, 0))
 
         self.url_entry.focus_set()
         self.bind('<Return>', lambda _event: self._start())
+        self.bind('<Escape>', lambda _event: self._cancel())
+
+    def _apply_theme(self) -> None:
+        apply_theme(self, self._style, 'dark' if self.dark_var.get() else 'light',
+                    comboboxes=(self.format_box,))
+        self.status_label.configure(style=self._status_style)
+        # The dropdown listbox is created lazily by Tk; refresh it once it exists
+        # so a live theme switch doesn't leave a light dropdown behind.
+        self.after(300, lambda: _style_combobox_popdown(
+            self, self.format_box, PALETTES['dark' if self.dark_var.get() else 'light']))
+
+    def _set_status(self, text: str, style: str = 'Muted.TLabel') -> None:
+        self.status.set(text)
+        if style != self._status_style:
+            self.status_label.configure(style=style)
+            self._status_style = style
 
     def _sync_format(self) -> None:
         state = 'readonly' if self.mode.get() == 'audio' else 'disabled'
@@ -112,7 +311,7 @@ class App(tk.Tk):
 
     # --------------------------------------------------------------- actions
     def _start(self) -> None:
-        if self._worker is not None and self._worker.is_alive():
+        if self._running:
             return
         url = self.url_var.get().strip()
         if not url:
@@ -123,9 +322,12 @@ class App(tk.Tk):
         audio_only = self.mode.get() == 'audio'
         audio_format = self.format_var.get()
 
+        self._cancel_event.clear()
+        self._running = True
         self.download_btn.configure(state='disabled')
+        self.cancel_btn.configure(state='normal')
         self.progress.configure(value=0)
-        self.status.set('Starting…')
+        self._set_status('Starting…')
 
         self._worker = threading.Thread(
             target=self._run_download,
@@ -134,12 +336,23 @@ class App(tk.Tk):
         )
         self._worker.start()
 
+    def _cancel(self) -> None:
+        if not self._running:
+            return
+        self._cancel_event.set()
+        self.cancel_btn.configure(state='disabled')
+        self._set_status('Cancelling…')
+
     def _run_download(self, url: str, outdir: str, audio_only: bool, audio_format: str) -> None:
         """Worker thread: never touch widgets here, only post events."""
         try:
             info = download(url, output_dir=outdir, audio_only=audio_only,
                             audio_format=audio_format,
-                            progress_callback=self.events.put, quiet=True)
+                            progress_callback=self.events.put, quiet=True,
+                            should_cancel=self._cancel_event.is_set)
+        except DownloadCancelled:
+            self.events.put({'status': 'cancelled'})
+            return
         except Exception as exc:  # noqa: BLE001 - surface any yt-dlp failure to the user
             self.events.put({'status': 'error', 'message': str(exc)})
             return
@@ -154,52 +367,66 @@ class App(tk.Tk):
                 event = self.events.get_nowait()
             except queue.Empty:
                 break
-            if event.get('status') in ('done', 'error'):
+            if event.get('status') in ('done', 'error', 'cancelled'):
                 self._finish(event)
                 latest = None
             else:
                 latest = event
-        if latest is not None:
+        if latest is not None and self._running:
             self._show_progress(latest)
         self.after(100, self._poll_events)
 
     def _show_progress(self, event: dict) -> None:
         if event.get('status') in ('finished', 'converting'):
             self.progress.configure(value=100)
-            self.status.set('Download complete, finalising…' if event['status'] == 'finished'
-                            else 'Converting audio…')
+            self._set_status('Download complete, finalising…' if event['status'] == 'finished'
+                             else 'Converting audio…')
             return
 
         percent = event.get('percent')
         downloaded = human_bytes(event.get('downloaded_bytes'))
         if percent is None:
             # Total size unknown until yt-dlp reports it.
-            self.status.set(f'Downloading… {downloaded}')
+            self._set_status(f'Downloading… {downloaded}')
             return
 
         self.progress.configure(value=percent)
         total = human_bytes(event.get('total_bytes'))
         speed = event.get('speed')
         speed_text = f'{human_bytes(speed)}/s' if speed else '—'
-        self.status.set(
+        self._set_status(
             f'Downloading {percent:5.1f}%   {downloaded} / {total}   '
             f'{speed_text}   ETA {human_eta(event.get("eta"))}'
         )
 
     def _finish(self, event: dict) -> None:
+        self._running = False
         self.download_btn.configure(state='normal')
-        if event.get('status') == 'error':
+        self.cancel_btn.configure(state='disabled')
+        status = event.get('status')
+
+        if status == 'cancelled':
             self.progress.configure(value=0)
-            self.status.set(f'Failed: {event.get("message", "unknown error")}')
+            self._set_status('Cancelled.')
+            return
+
+        if status == 'error':
+            self.progress.configure(value=0)
+            self._set_status(f'Failed: {event.get("message", "unknown error")}', 'Error.TLabel')
             messagebox.showerror('Download failed', event.get('message') or 'Unknown error')
             return
 
         self.progress.configure(value=100)
         title = event.get('title') or 'unknown title'
-        self.status.set(f'Saved: {title}')
+        self._set_status(f'Saved: {title}', 'Success.TLabel')
         messagebox.showinfo('Download finished', f'{title}\n\nSaved to {event.get("output_dir")}')
         self.url_var.set('')
         self.url_entry.focus_set()
+
+    def _on_close(self) -> None:
+        if self._running:
+            self._cancel_event.set()
+        self.destroy()
 
 
 def main() -> None:

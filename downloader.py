@@ -8,10 +8,11 @@ and `ffmpeg` on the system for audio conversion.
 import argparse
 from pathlib import Path
 from yt_dlp import YoutubeDL
+from yt_dlp.utils import DownloadCancelled
 
 
 def download(url: str, output_dir: str = '.', audio_only: bool = False, audio_format: str = 'mp3',
-             progress_callback=None, quiet: bool = False):
+             progress_callback=None, quiet: bool = False, should_cancel=None):
     """Download `url` with yt-dlp and return the extracted info dict.
 
     `progress_callback`, when given, is called with a dict describing progress:
@@ -19,6 +20,9 @@ def download(url: str, output_dir: str = '.', audio_only: bool = False, audio_fo
          'percent': float | None, 'downloaded_bytes': int, 'total_bytes': int | None,
          'speed': float | None, 'eta': int | None, 'title': str | None}
     `quiet` suppresses yt-dlp's console output (the GUI uses this).
+    `should_cancel` is a callable polled from yt-dlp's hooks; when it returns True the
+    download is aborted, incomplete `.part`/`.ytdl` files are removed and
+    `yt_dlp.utils.DownloadCancelled` is raised.
     """
     outdir = Path(output_dir).expanduser()
     outdir.mkdir(parents=True, exist_ok=True)
@@ -28,7 +32,18 @@ def download(url: str, output_dir: str = '.', audio_only: bool = False, audio_fo
         if progress_callback is not None:
             progress_callback(event)
 
+    partial_paths = set()
+
+    def check_cancel() -> None:
+        if should_cancel is not None and should_cancel():
+            raise DownloadCancelled('Download cancelled.')
+
     def progress_hook(d: dict) -> None:
+        check_cancel()
+        for key in ('tmpfilename', 'filename'):
+            path = d.get(key)
+            if path:
+                partial_paths.add(path)
         done = d.get('downloaded_bytes') or 0
         total = d.get('total_bytes') or d.get('total_bytes_estimate')
         percent = (done / total * 100.0) if total else None
@@ -43,6 +58,7 @@ def download(url: str, output_dir: str = '.', audio_only: bool = False, audio_fo
         })
 
     def postprocessor_hook(d: dict) -> None:
+        check_cancel()
         emit({
             'status': 'converting',
             'percent': 100.0,
@@ -77,8 +93,24 @@ def download(url: str, output_dir: str = '.', audio_only: bool = False, audio_fo
         })
 
     with YoutubeDL(ydl_opts) as ydl:
-        info = ydl.extract_info(url, download=True)
+        try:
+            info = ydl.extract_info(url, download=True)
+        except DownloadCancelled:
+            _remove_partials(partial_paths)
+            raise
     return info
+
+
+def _remove_partials(paths) -> None:
+    """Delete incomplete yt-dlp temp files left behind by a cancelled download."""
+    for raw in paths:
+        path = Path(raw)
+        if path.suffix not in ('.part', '.ytdl'):
+            continue
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def main():

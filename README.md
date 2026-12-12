@@ -36,8 +36,13 @@ python3 ui.py
 3. Pick an output folder (defaults to `~/Downloads`).
 4. Press **Download** — the progress bar shows percentage, transferred size, speed and ETA.
 
-The window stays responsive while downloading (the download runs in a background thread),
-and errors are reported in a dialog instead of a traceback.
+While a download runs, **Cancel** (or <kbd>Esc</kbd>) aborts it and removes the
+incomplete `.part` files. The window stays responsive throughout (the download runs in
+a background thread), and errors are reported in a dialog instead of a traceback.
+
+The GUI uses a **dark theme by default**; untick **Dark mode** in the bottom-right
+corner to switch to the light palette. Native file/message dialogs follow your desktop
+theme rather than the app's.
 
 ## Command-line usage
 
@@ -63,7 +68,11 @@ python downloader.py -a -f m4a -o ~/Downloads "https://www.youtube.com/watch?v=V
 
 - `yt-dlp` supports many options; this script implements a small, convenient wrapper. For advanced usage, consult `yt-dlp --help` or https://github.com/yt-dlp/yt-dlp
 - Ensure `ffmpeg` is installed for audio conversion.
-- The GUI is intentionally single-shot: one URL at a time, no download queue or cancel button.
+- The GUI is intentionally single-shot: one URL at a time, no download queue.
+- Cancelling happens through yt-dlp's progress hooks, so it takes effect within a
+  fraction of a second while bytes are flowing. During the initial metadata lookup or
+  an ffmpeg post-processing step there is no hook to interrupt, so cancellation waits
+  for that step to finish.
 
 ## License
 
