@@ -24,7 +24,10 @@ jobs:
       # instead, which is an ordinary ref advertisement.
       - name: Check out the repository
         run: |
-          git init --quiet .
+          # This repository uses the SHA-256 object format, so the local clone has
+          # to be created with the same format ("git init" defaults to SHA-1 and
+          # the fetch then fails with "mismatched algorithms").
+          git init --quiet --object-format=sha256 .
           git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           git fetch --quiet --depth 1 origin "+${{ github.ref }}:refs/remotes/origin/build"
           git checkout --quiet --force refs/remotes/origin/build
