@@ -205,6 +205,46 @@ def apply_theme(root: tk.Misc, style: ttk.Style, name: str, comboboxes=()) -> di
                   lowerbordercolor=[('disabled', p['panel']), ('selected', p['accent'])],
                   indicatorcolor=[('disabled', p['panel']), ('selected', p['accent'])])
 
+    # --- widgets Tk's own dialogs are built from
+    # On Linux the file chooser and message boxes are drawn by Tk itself (not
+    # natively), and their file list reads its colours from the Treeview style.
+    style.configure('Treeview',
+                    background=p['field'], fieldbackground=p['field'],
+                    foreground=p['field_fg'], bordercolor=p['border'])
+    style.map('Treeview',
+              background=[('selected', p['selection'])],
+              foreground=[('selected', p['accent_fg'])])
+    style.configure('TScrollbar',
+                    background=p['field'], troughcolor=p['trough'], bordercolor=p['border'],
+                    lightcolor=p['field'], darkcolor=p['field'], arrowcolor=p['fg'],
+                    relief='flat')
+    style.map('TScrollbar',
+              background=[('active', p['field_active']), ('pressed', p['border'])],
+              arrowcolor=[('disabled', p['muted'])])
+    style.configure('TMenubutton',
+                    background=p['field'], foreground=p['field_fg'],
+                    bordercolor=p['border'], lightcolor=p['field'], darkcolor=p['field'],
+                    arrowcolor=p['fg'], relief='flat', padding=(12, 5))
+    style.map('TMenubutton',
+              background=[('active', p['field_active']), ('pressed', p['border'])],
+              foreground=[('disabled', p['muted'])],
+              arrowcolor=[('disabled', p['muted'])])
+
+    # The dialog toplevels and their drop-down menus are plain Tk widgets, whose
+    # colours are only reachable through the option database.
+    for dialog_class in ('TkFDialog', 'TkChooseDir'):
+        root.option_add(f'*{dialog_class}.background', p['bg'])
+        root.option_add(f'*{dialog_class}.foreground', p['fg'])
+    for pattern, value in (
+        ('*Menu.background', p['panel']),
+        ('*Menu.foreground', p['fg']),
+        ('*Menu.activeBackground', p['accent']),
+        ('*Menu.activeForeground', p['accent_fg']),
+        ('*Menu.selectColor', p['accent']),
+        ('*Menu.activeBorderWidth', '0'),
+    ):
+        root.option_add(pattern, value)
+
     # --- progress bar
     style.configure('TProgressbar',
                     background=p['bar'], troughcolor=p['trough'], bordercolor=p['border'],

@@ -81,9 +81,10 @@ While a download runs, **Cancel** (or <kbd>Esc</kbd>) aborts it and removes the
 incomplete `.part` files. The window stays responsive throughout (the download runs in
 a background thread), and errors are reported in a dialog instead of a traceback.
 
-The GUI uses a **dark theme by default**; untick **Dark mode** in the bottom-right
-corner to switch to the light palette. Native file/message dialogs follow your desktop
-theme rather than the app's.
+The GUI uses a **dark theme by default**; untick **Dark mode** in the top-right corner
+to switch to the light palette. On Linux, Tk draws the file and message dialogs itself,
+so they follow the palette as well; on Windows and macOS they are native dialogs and
+follow the OS theme.
 
 ## Command-line usage
 
